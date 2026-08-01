@@ -269,6 +269,17 @@ def _switch_language(lang):
     ]
 
 
+_GALLERY_FULL_HEIGHT_CSS = """
+#result-gallery .fixed-height {
+    max-height: none !important;
+}
+#result-gallery .grid-wrap {
+    overflow-y: visible !important;
+    height: auto !important;
+}
+"""
+
+
 def build_ui():
     t = _UI_TEXT["zh"]
 
@@ -329,9 +340,12 @@ def build_ui():
 
                 md_results = gr.Markdown(t["results"])
                 output_video = gr.Video(label=t["out_video"])
-                output_gallery = gr.Gallery(label=t["out_gallery"], columns=2, height="auto")
-                output_metadata = gr.JSON(label=t["out_metadata"])
-                output_detections = gr.File(label=t["out_detections"])
+                output_gallery = gr.Gallery(
+                    label=t["out_gallery"], columns=2, height="auto",
+                    elem_id="result-gallery", object_fit="contain",
+                )
+                output_metadata = gr.JSON(label=t["out_metadata"], visible=False)
+                output_detections = gr.File(label=t["out_detections"], visible=False)
 
         tab_video.select(fn=lambda: "video", inputs=None, outputs=[active_source_state])
         tab_image.select(fn=lambda: "image", inputs=None, outputs=[active_source_state])
@@ -404,4 +418,6 @@ def build_ui():
 
 if __name__ == "__main__":
     demo = build_ui()
-    demo.queue(default_concurrency_limit=1).launch(theme=gr.themes.Soft())
+    demo.queue(default_concurrency_limit=1).launch(
+        theme=gr.themes.Soft(), css=_GALLERY_FULL_HEIGHT_CSS
+    )
