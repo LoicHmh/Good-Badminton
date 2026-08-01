@@ -5,7 +5,7 @@ import cv2
 import gradio as gr
 import numpy as np
 
-from webui.pipeline import imread_safe, prepare_court, run_analysis
+from webui.pipeline import imread_safe, prepare_court, resolve_template_source, run_analysis
 
 _MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
 _MAX_IMAGE_BYTES = 50 * 1024 * 1024  # 50 MB
@@ -23,6 +23,16 @@ def _bgr_to_rgb(img):
     if img is None:
         return None
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+
+def resolve_active_template(active_source, video_path, timestamp, template_file):
+    """Resolve which image file to use for court detection: a captured video
+    frame, or a manually uploaded template image. Raises gr.Error on failure
+    so Gradio shows a user-facing message instead of a raw traceback."""
+    try:
+        return resolve_template_source(active_source, video_path, timestamp, template_file)
+    except RuntimeError as exc:
+        raise gr.Error(str(exc))
 
 
 def detect_court(template_file):
@@ -143,9 +153,10 @@ def run_full_analysis(video_file, template_file, corners,
 _UI_TEXT = {
     "zh": {
         "title": "# Good Badminton — AI 羽毛球分析系统",
-        "inputs": "### 输入",
         "video": "比赛视频",
         "template": "球场模板图像",
+        "tab_video": "从视频取帧",
+        "tab_image": "上传图片模板",
         "settings": "### 分析设置",
         "pose_family": "姿态模型",
         "pose_mode": "姿态模式",
@@ -181,9 +192,10 @@ _UI_TEXT = {
     },
     "en": {
         "title": "# Good Badminton — AI Badminton Analysis",
-        "inputs": "### Inputs",
         "video": "Match Video",
         "template": "Court Template Image",
+        "tab_video": "From Video Frame",
+        "tab_image": "Upload Template Image",
         "settings": "### Analysis Settings",
         "pose_family": "Pose Model Family",
         "pose_mode": "Pose Mode",
@@ -224,9 +236,6 @@ def _switch_language(lang):
     t = _UI_TEXT.get(lang, _UI_TEXT["zh"])
     return [
         gr.update(value=t["title"]),
-        gr.update(value=t["inputs"]),
-        gr.update(label=t["video"]),
-        gr.update(label=t["template"]),
         gr.update(value=t["settings"]),
         gr.update(label=t["pose_family"]),
         gr.update(label=t["pose_mode"]),
@@ -242,6 +251,10 @@ def _switch_language(lang):
         gr.update(label=t["yolo_pose_path"]),
         gr.update(label=t["ball_path"]),
         gr.update(value=t["step1"]),
+        gr.update(label=t["tab_video"]),
+        gr.update(label=t["tab_image"]),
+        gr.update(label=t["video"]),
+        gr.update(label=t["template"]),
         gr.update(value=t["detect_btn"]),
         gr.update(label=t["court_preview"]),
         gr.update(label=t["corner_status"]),
@@ -266,13 +279,12 @@ def build_ui():
 
         corners_state = gr.State(value=None)
         click_corners_state = gr.State(value=[])
+        active_source_state = gr.State(value="video")
+        resolved_template_path = gr.State(value=None)
+        current_time_box = gr.Number(value=0, visible=False)
 
         with gr.Row():
             with gr.Column(scale=1):
-                md_inputs = gr.Markdown(t["inputs"])
-                video_input = gr.File(label=t["video"], file_types=["video"])
-                template_input = gr.File(label=t["template"], file_types=["image"])
-
                 md_settings = gr.Markdown(t["settings"])
                 pose_family = gr.Dropdown(
                     choices=["yolo-pose", "rtmpose", "rtmo"],
@@ -301,6 +313,12 @@ def build_ui():
 
             with gr.Column(scale=2):
                 md_step1 = gr.Markdown(t["step1"])
+                with gr.Tabs() as source_tabs:
+                    with gr.Tab(t["tab_video"]) as tab_video:
+                        video_input = gr.Video(label=t["video"], elem_id="court-video-player")
+                    with gr.Tab(t["tab_image"]) as tab_image:
+                        template_input = gr.File(label=t["template"], file_types=["image"])
+
                 detect_btn = gr.Button(t["detect_btn"], variant="primary")
                 court_image = gr.Image(label=t["court_preview"], interactive=False, type="numpy")
                 corner_status = gr.Textbox(label=t["corner_status"], interactive=False, value=t["corner_none"])
@@ -315,21 +333,34 @@ def build_ui():
                 output_metadata = gr.JSON(label=t["out_metadata"])
                 output_detections = gr.File(label=t["out_detections"])
 
+        tab_video.select(fn=lambda: "video", inputs=None, outputs=[active_source_state])
+        tab_image.select(fn=lambda: "image", inputs=None, outputs=[active_source_state])
+
         lang_outputs = [
-            md_title, md_inputs, video_input, template_input,
-            md_settings, pose_family, pose_mode, audio, adv_accordion,
+            md_title, md_settings, pose_family, pose_mode, audio, adv_accordion,
             show_skeletons, show_player_trajectories, show_court_trajectory,
             show_shuttlecock_trajectory, show_player_stats, show_pose_roi,
             visualize_positions, yolo_pose_model, ball_model,
-            md_step1, detect_btn, court_image, corner_status, apply_btn,
+            md_step1, tab_video, tab_image, video_input, template_input,
+            detect_btn, court_image, corner_status, apply_btn,
             md_step2, run_btn, md_results,
             output_video, output_gallery, output_metadata, output_detections,
         ]
         language.change(fn=_switch_language, inputs=[language], outputs=lang_outputs)
 
         detect_btn.click(
+            fn=None,
+            inputs=None,
+            outputs=[current_time_box],
+            js="() => { const el = document.querySelector('#court-video-player video'); "
+               "return [el ? el.currentTime : 0]; }",
+        ).then(
+            fn=resolve_active_template,
+            inputs=[active_source_state, video_input, current_time_box, template_input],
+            outputs=[resolved_template_path],
+        ).then(
             fn=detect_court,
-            inputs=[template_input],
+            inputs=[resolved_template_path],
             outputs=[court_image, corners_state],
         ).then(
             fn=lambda c, lang: _UI_TEXT.get(lang, _UI_TEXT["zh"])["auto_ok"].format(len(c)) if c
@@ -340,13 +371,13 @@ def build_ui():
 
         court_image.select(
             fn=on_court_image_select,
-            inputs=[click_corners_state, template_input],
+            inputs=[click_corners_state, resolved_template_path],
             outputs=[court_image, click_corners_state, corners_state, corner_status],
         )
 
         apply_btn.click(
             fn=apply_manual_corners,
-            inputs=[template_input, click_corners_state],
+            inputs=[resolved_template_path, click_corners_state],
             outputs=[court_image, corners_state],
         ).then(
             fn=lambda c, lang: _UI_TEXT.get(lang, _UI_TEXT["zh"])["manual_ok"].format(len(c)) if c
@@ -358,7 +389,7 @@ def build_ui():
         run_btn.click(
             fn=run_full_analysis,
             inputs=[
-                video_input, template_input, corners_state,
+                video_input, resolved_template_path, corners_state,
                 pose_family, pose_mode, language, audio,
                 show_skeletons, show_player_trajectories,
                 show_court_trajectory, show_shuttlecock_trajectory,
