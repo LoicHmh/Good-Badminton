@@ -174,7 +174,7 @@ python -m webui.app
 
 Open the URL printed in the terminal (default `http://127.0.0.1:7860`) and:
 
-1. Upload a match video and a court template image.
+1. Upload a match video. By default, use the "From Video Frame" tab to play/pause the video and pick a clear, stable frame; you can also switch to the "Upload Template Image" tab to manually upload a separate court template image.
 2. Click "Detect Court" to auto-detect court boundaries. To correct, click 4 corners on the image then click "Apply Manual Corners".
 3. Adjust analysis settings (pose model, language, visualization options, etc.).
 4. Click "Run Analysis" and wait for the progress bar. Results include the annotated video, heatmaps/scatter plots, and detection data.

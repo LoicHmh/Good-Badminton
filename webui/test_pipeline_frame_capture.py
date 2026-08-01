@@ -10,6 +10,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _REPO_ROOT)
 
 import cv2
+import numpy as np
 
 from webui.pipeline import capture_frame_from_video, resolve_template_source
 
@@ -54,6 +55,17 @@ def test_capture_frame_from_video_timestamp_past_end_raises():
     raise AssertionError("expected RuntimeError for a timestamp past the end of the video")
 
 
+def test_capture_frame_at_different_timestamps_differ():
+    path_a = capture_frame_from_video(VIDEO_PATH, 0.0)
+    path_b = capture_frame_from_video(VIDEO_PATH, 5.0)
+    img_a = cv2.imread(path_a)
+    img_b = cv2.imread(path_b)
+    assert not np.array_equal(img_a, img_b), "seeking to a different timestamp should produce a different frame"
+    os.remove(path_a)
+    os.remove(path_b)
+    print("test_capture_frame_at_different_timestamps_differ: PASS")
+
+
 def test_resolve_template_source_video_mode():
     out_path = resolve_template_source("video", VIDEO_PATH, 1.0, None)
     assert os.path.isfile(out_path)
@@ -90,6 +102,7 @@ if __name__ == "__main__":
     test_capture_frame_from_video_bad_path_raises()
     test_capture_frame_from_video_default_timestamp_zero()
     test_capture_frame_from_video_timestamp_past_end_raises()
+    test_capture_frame_at_different_timestamps_differ()
     test_resolve_template_source_video_mode()
     test_resolve_template_source_image_mode()
     test_resolve_template_source_video_mode_without_video_raises()

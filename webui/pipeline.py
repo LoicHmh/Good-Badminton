@@ -51,7 +51,9 @@ def capture_frame_from_video(video_path, timestamp):
 
     fd, out_path = tempfile.mkstemp(suffix=".png", prefix="court_frame_")
     os.close(fd)
-    cv2.imwrite(out_path, frame)
+    if not cv2.imwrite(out_path, frame):
+        os.unlink(out_path)
+        raise RuntimeError(f"Failed to write the captured frame to {out_path}")
     return out_path
 
 
