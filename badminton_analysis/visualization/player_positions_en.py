@@ -453,10 +453,10 @@ class PlayerPositionVisualizer:
             lower_df = rally_df[rally_df['player_position'] == 'lower']
             
             # Generate heatmap
-            self._generate_heatmap(upper_df, lower_df, f"rally_{int(rally_id)}_heatmap.png")
-            
+            self._generate_heatmap(upper_df, lower_df, f"rally_{int(rally_id)}_heatmap.png", rally_id=int(rally_id))
+
             # Generate scatter plot
-            self._generate_scatter_plot(upper_df, lower_df, f"rally_{int(rally_id)}_scatter.png")
+            self._generate_scatter_plot(upper_df, lower_df, f"rally_{int(rally_id)}_scatter.png", rally_id=int(rally_id))
             
         print("All rally visualizations generated")
             
@@ -473,14 +473,14 @@ class PlayerPositionVisualizer:
         lower_df = self.df[self.df['player_position'] == 'lower']
         
         # Generate heatmap
-        self._generate_heatmap(upper_df, lower_df, "match_heatmap.png")
-        
+        self._generate_heatmap(upper_df, lower_df, "match_heatmap.png", rally_id=None)
+
         # Generate scatter plot
-        self._generate_scatter_plot(upper_df, lower_df, "match_scatter.png")
+        self._generate_scatter_plot(upper_df, lower_df, "match_scatter.png", rally_id=None)
         
         print("Match-wide visualizations generated successfully")
             
-    def _generate_heatmap(self, upper_df, lower_df, filename):
+    def _generate_heatmap(self, upper_df, lower_df, filename, rally_id=None):
         """Generate heatmap"""
         plt.figure(figsize=(10, 16), facecolor='#1a1a1a')  # 设置深色背景
         
@@ -517,20 +517,13 @@ class PlayerPositionVisualizer:
                 bw_adjust=1     # 进一步减小带宽，使峰值更突出
             )
         
-        # 添加统计信息
-        rally_id = None
-        if 'rally_id' in upper_df.columns:
-            rally_ids = upper_df['rally_id'].unique()
-            if len(rally_ids) == 1 and rally_ids[0] != 0:
-                rally_id = int(rally_ids[0])
-        
-        # 显示单个回合的统计或者整体统计
-        if rally_id and rally_id in self.movement_stats:
+        # 显示单个回合的统计或者整体统计（由调用方显式指定，不从数据反推）
+        if rally_id is not None and rally_id in self.movement_stats:
             self._add_stats_to_plot(rally_id)
         else:
             # 如果是整场比赛数据，显示所有回合的总统计
             self._add_stats_to_plot(None)
-        
+
         # Set plot properties - 适合深色背景的样式
         plt.xlim(0, self.court_width)
         plt.ylim(self.court_length, 0)  # Invert Y axis for correct orientation
@@ -643,7 +636,7 @@ class PlayerPositionVisualizer:
                 weight='bold',
                 color='#ffffff')  # 白色文本适合深色背景
     
-    def _generate_scatter_plot(self, upper_df, lower_df, filename):
+    def _generate_scatter_plot(self, upper_df, lower_df, filename, rally_id=None):
         """Generate scatter plot"""
         plt.figure(figsize=(10, 16), facecolor='#1a1a1a')  # 设置深色背景
         
@@ -702,20 +695,13 @@ class PlayerPositionVisualizer:
                     label='Lower Court Players'
                 )
         
-        # 添加统计信息
-        rally_id = None
-        if 'rally_id' in upper_df.columns:
-            rally_ids = upper_df['rally_id'].unique()
-            if len(rally_ids) == 1 and rally_ids[0] != 0:
-                rally_id = int(rally_ids[0])
-        
-        # 显示单个回合的统计或者整体统计
-        if rally_id and rally_id in self.movement_stats:
+        # 显示单个回合的统计或者整体统计（由调用方显式指定，不从数据反推）
+        if rally_id is not None and rally_id in self.movement_stats:
             self._add_stats_to_plot(rally_id)
         else:
             # 如果是整场比赛数据，显示所有回合的总统计
             self._add_stats_to_plot(None)
-        
+
         # Set plot properties - 适合深色背景的样式
         plt.xlim(0, self.court_width)
         plt.ylim(self.court_length, 0)  # Invert Y axis for correct orientation
