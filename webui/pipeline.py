@@ -38,6 +38,8 @@ def capture_frame_from_video(video_path, timestamp):
     Returns the path to a newly written PNG file containing that frame.
     Raises RuntimeError if the video can't be opened or the frame can't be read.
     """
+    if not os.path.isfile(video_path):
+        raise RuntimeError(f"Cannot open video: {video_path}")
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video: {video_path}")
