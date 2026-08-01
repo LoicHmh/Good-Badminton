@@ -418,6 +418,16 @@ def build_ui():
 
 if __name__ == "__main__":
     demo = build_ui()
+
+    auth_user = os.environ.get("BADMINTON_WEBUI_USER")
+    auth_pass = os.environ.get("BADMINTON_WEBUI_PASS")
+    auth = (auth_user, auth_pass) if auth_user and auth_pass else None
+    share = os.environ.get("BADMINTON_WEBUI_SHARE", "0") == "1"
+
     demo.queue(default_concurrency_limit=1).launch(
-        theme=gr.themes.Soft(), css=_GALLERY_FULL_HEIGHT_CSS
+        theme=gr.themes.Soft(),
+        css=_GALLERY_FULL_HEIGHT_CSS,
+        server_name="0.0.0.0",
+        auth=auth,
+        share=share,
     )

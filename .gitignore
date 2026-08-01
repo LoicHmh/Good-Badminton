@@ -23,6 +23,9 @@ weights/*
 *.pth
 *.onnx
 
+# Gradio local runtime artifacts
+.gradio/
+
 # OS and editor files
 .DS_Store
 Thumbs.db
