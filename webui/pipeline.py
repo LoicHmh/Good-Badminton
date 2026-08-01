@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 
 import cv2
@@ -29,6 +30,50 @@ def imread_safe(path, flags=cv2.IMREAD_COLOR):
         except Exception:
             pass
     return img
+
+
+def capture_frame_from_video(video_path, timestamp):
+    """Grab a single frame from *video_path* at *timestamp* seconds.
+
+    Returns the path to a newly written PNG file containing that frame.
+    Raises RuntimeError if the video can't be opened or the frame can't be read.
+    """
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise RuntimeError(f"Cannot open video: {video_path}")
+    cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, timestamp) * 1000)
+    ret, frame = cap.read()
+    cap.release()
+    if not ret or frame is None:
+        raise RuntimeError(f"Could not read a frame at {timestamp:.2f}s")
+
+    fd, out_path = tempfile.mkstemp(suffix=".png", prefix="court_frame_")
+    os.close(fd)
+    cv2.imwrite(out_path, frame)
+    return out_path
+
+
+def resolve_template_source(active_source, video_path, timestamp, template_file):
+    """Resolve which image file to use as the court template.
+
+    Args:
+        active_source: "video" or "image".
+        video_path: Path to the uploaded match video (used when active_source == "video").
+        timestamp: Playback position in seconds to capture (used when active_source == "video").
+        template_file: Path to a manually uploaded template image (used when active_source == "image").
+
+    Returns:
+        Path to an image file on disk to use as the court template.
+    """
+    if active_source == "video":
+        if not video_path:
+            raise RuntimeError("Please upload a match video first.")
+        return capture_frame_from_video(video_path, timestamp or 0.0)
+    if active_source == "image":
+        if not template_file:
+            raise RuntimeError("Please upload a court template image first.")
+        return template_file
+    raise RuntimeError(f"Unknown template source: {active_source}")
 
 
 def _cleanup_old_outputs(base_dir="outputs", prefix="webui_", keep=_MAX_WEBUI_OUTPUTS):
