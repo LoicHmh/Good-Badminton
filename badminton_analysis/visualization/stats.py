@@ -72,11 +72,19 @@ class StatsVisualizer:
         }
 
     def _find_chinese_font(self):
+        bundled_font = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), '..', '..', 'simhei.ttf')
+        )
         font_paths = [
+            bundled_font,
             "C:/Windows/Fonts/simhei.ttf",
             "C:/Windows/Fonts/simsun.ttc",
             "C:/Windows/Fonts/simkai.ttf",
             "C:/Windows/Fonts/msyh.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/System/Library/Fonts/PingFang.ttc",
         ]
         for path in font_paths:
             if os.path.exists(path):
